@@ -1,4 +1,5 @@
 import { AppProvider } from "@/providers/AppProvider";
+import { ThirdwebProvider } from "thirdweb/react"
 import "@/styles/globals.css";
 import { Metadata, Viewport } from "next";
 
@@ -11,8 +12,7 @@ export const metadata: Metadata = {
   ),
   openGraph: {
     title: "Farcaster × Celo Miniapp",
-    description:
-      "A decentralized social miniapp on Celo blockchain integrated with Farcaster",
+    description: "A decentralized social miniapp on Celo blockchain integrated with Farcaster",
     images: [
       {
         url: "/logo.svg",
@@ -39,7 +39,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        <AppProvider>{children}</AppProvider>
+        <ThirdwebProvider>
+          <AppProvider>{children}</AppProvider>
+        </ThirdwebProvider>
       </body>
     </html>
   );

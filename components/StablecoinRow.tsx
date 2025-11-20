@@ -17,6 +17,10 @@ type Props = {
   token: StableToken;
 };
 
+// a safe dummy address used when a token is not deployed on the current chain
+const ZERO_ADDRESS =
+  "0x0000000000000000000000000000000000000000" as `0x${string}`;
+
 export default function StablecoinRow({ token }: Props) {
   const chainId = useChainId();
   const { address: walletAddress } = useAccount();
@@ -25,36 +29,35 @@ export default function StablecoinRow({ token }: Props) {
   const [recipient, setRecipient] = useState("");
 
   const isMainnet = chainId === 42220;
-  const tokenAddress = isMainnet
-    ? token.addresses.mainnet
-    : token.addresses.sepolia;
+  const tokenAddress =
+    (isMainnet ? token.addresses.mainnet : token.addresses.sepolia) ?? null;
+
+  const isSupported = !!tokenAddress;
 
   const explorer = isMainnet
     ? "https://celoscan.io/address/"
     : "https://celo-sepolia.blockscout.com/address/";
 
-  // If this token doesn't exist on the current chain, hide the row
-  if (!tokenAddress) return null;
-
-  // Read token decimals
+  // === READ: decimals ===
   const { data: decimals } = useReadContract({
-    address: tokenAddress,
+    address: (tokenAddress ?? ZERO_ADDRESS) as `0x${string}`,
     abi: erc20Abi,
     functionName: "decimals",
-    query: { enabled: !!tokenAddress },
+    // only actually query when the token exists on this chain
+    query: { enabled: isSupported },
   });
 
-  // Read user's balance
+  // === READ: balanceOf ===
   const { data: rawBalance } = useReadContract({
-    address: tokenAddress,
+    address: (tokenAddress ?? ZERO_ADDRESS) as `0x${string}`,
     abi: erc20Abi,
     functionName: "balanceOf",
-    args: walletAddress ? [walletAddress] : undefined,
-    query: { enabled: !!walletAddress && !!tokenAddress },
+    args: walletAddress && isSupported ? [walletAddress] : undefined,
+    query: { enabled: !!walletAddress && isSupported },
   });
 
   const formattedBalance = useMemo(() => {
-    if (!rawBalance || decimals === undefined) return "0";
+    if (!rawBalance || decimals === undefined || !isSupported) return "0";
     try {
       const value = formatUnits(rawBalance as bigint, decimals as number);
       const num = Number(value);
@@ -65,9 +68,9 @@ export default function StablecoinRow({ token }: Props) {
     } catch {
       return "0";
     }
-  }, [rawBalance, decimals]);
+  }, [rawBalance, decimals, isSupported]);
 
-  // Write: transfer tokens
+  // === WRITE: transfer ===
   const { writeContract, data: txHash, isPending } = useWriteContract();
   const { isLoading: isConfirming } = useWaitForTransactionReceipt({
     hash: txHash,
@@ -77,13 +80,14 @@ export default function StablecoinRow({ token }: Props) {
   const isSending = isPending || isConfirming;
 
   const handleSend = async () => {
-    if (!walletAddress || !decimals || !amount) return;
+    if (!walletAddress || !decimals || !amount || !isSupported || !tokenAddress)
+      return;
 
     const to = recipient.trim() || walletAddress; // send to self if empty
     const value = parseUnits(amount, decimals as number);
 
     await writeContract({
-      address: tokenAddress,
+      address: tokenAddress as `0x${string}`,
       abi: erc20Abi,
       functionName: "transfer",
       args: [to, value],
@@ -92,23 +96,36 @@ export default function StablecoinRow({ token }: Props) {
 
   return (
     <tr>
+      {/* Symbol */}
       <td className="py-2 text-sm font-medium text-gray-900">
         {token.label}
       </td>
+
+      {/* Use case */}
       <td className="py-2 text-sm text-gray-600">{token.useCase}</td>
+
+      {/* Contract */}
       <td className="py-2 text-xs">
-        <a
-          href={`${explorer}${tokenAddress}`}
-          target="_blank"
-          rel="noreferrer"
-          className="underline"
-        >
-          {tokenAddress.slice(0, 8)}…{tokenAddress.slice(-6)}
-        </a>
+        {isSupported && tokenAddress ? (
+          <a
+            href={`${explorer}${tokenAddress}`}
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            {tokenAddress.slice(0, 8)}…{tokenAddress.slice(-6)}
+          </a>
+        ) : (
+          <span className="text-gray-400 italic">Not on this network</span>
+        )}
       </td>
+
+      {/* Balance */}
       <td className="py-2 text-right text-sm">
-        {walletAddress ? formattedBalance : "—"}
+        {walletAddress && isSupported ? formattedBalance : "—"}
       </td>
+
+      {/* Send controls */}
       <td className="py-2">
         <div className="flex items-center gap-2">
           <input
@@ -118,10 +135,11 @@ export default function StablecoinRow({ token }: Props) {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             className="w-20 rounded border border-gray-300 px-1 py-0.5 text-xs"
+            disabled={!isSupported}
           />
           <button
             onClick={handleSend}
-            disabled={!walletAddress || !amount || isSending}
+            disabled={!walletAddress || !amount || isSending || !isSupported}
             className="rounded border border-gray-800 px-2 py-1 text-xs font-medium text-black disabled:opacity-50"
           >
             {isSending ? "Sending…" : "Send"}

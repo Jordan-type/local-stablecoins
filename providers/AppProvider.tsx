@@ -8,6 +8,7 @@ import { farcasterMiniApp } from "@farcaster/miniapp-wagmi-connector";
 import { injected } from "@wagmi/connectors";
 
 import { celo, celoSepolia } from "@/lib/chains";
+import { Web3Provider } from "@/contexts/useWeb3";
 
 // wc project id 
 const wcProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID;
@@ -18,7 +19,6 @@ const connectors = [
     shimDisconnect: true,
   }), // 1 → MetaMask / browser wallet
 ];
-
 
 // Wagmi + Farcaster + MetaMask (injected) connectors on Celo - (optional) WalletConnect
 const config = createConfig({
@@ -41,7 +41,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        {children}
+        <Web3Provider>
+          {children}
+        </Web3Provider>
       </QueryClientProvider>
     </WagmiProvider>
   );
