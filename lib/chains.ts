@@ -17,7 +17,7 @@ export const celo = defineChain({
 });
 
 export const celoSepolia = defineChain({
-  id: 44787,
+  id: 11142220,
   name: "Celo Sepolia",
   nativeCurrency: { name: "CELO", symbol: "CELO", decimals: 18 },
   rpcUrls: {
